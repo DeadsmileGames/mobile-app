@@ -25,6 +25,7 @@ internal class EncryptedSessionStore(context: Context) {
     fun getString(key: String, defaultValue: String?): String? {
         val encrypted = preferences.getString(key, null) ?: return defaultValue
         return runCatching { decrypt(encrypted) }.getOrElse {
+            invalidateKey()
             preferences.edit().remove(key).commit()
             defaultValue
         }
@@ -90,6 +91,13 @@ internal class EncryptedSessionStore(context: Context) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(TAG_LENGTH_BITS, iv))
         return String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8)
+    }
+
+    private fun invalidateKey() {
+        runCatching {
+            KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+                .deleteEntry(KEY_ALIAS)
+        }
     }
 
     private fun getOrCreateKey(): SecretKey {
