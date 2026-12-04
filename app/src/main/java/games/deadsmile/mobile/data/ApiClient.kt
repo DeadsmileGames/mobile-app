@@ -57,7 +57,7 @@ class ApiClient(context: Context) {
                     .put("path", c.path).put("expiresAt", c.expiresAt).put("hostOnly", c.hostOnly)
                     .put("secure", c.secure).put("httpOnly", c.httpOnly)
             }
-            prefs.edit().putString("cookies", JSONArray(map.values).toString()).apply()
+            prefs.putString("cookies", JSONArray(map.values).toString())
         }
     }
     private val client = OkHttpClient.Builder().cookieJar(jar).connectTimeout(15, TimeUnit.SECONDS)
@@ -70,7 +70,7 @@ class ApiClient(context: Context) {
     fun patch(path: String, body: JSONObject) = request("PATCH", path, body)
     fun put(path: String, body: JSONObject) = request("PUT", path, body)
     fun delete(path: String, body: JSONObject? = null) = request("DELETE", path, body)
-    fun clearSession() { prefs.edit().remove("cookies").apply(); csrf = null }
+    fun clearSession() { prefs.remove("cookies"); csrf = null }
 
     @Synchronized private fun token(force: Boolean = false): String {
         if (!force) csrf?.let { return it }
