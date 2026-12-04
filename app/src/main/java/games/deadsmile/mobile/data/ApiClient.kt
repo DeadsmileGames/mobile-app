@@ -1,8 +1,7 @@
 package games.deadsmile.mobile.data
 
 import android.content.Context
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import games.deadsmile.mobile.BuildConfig
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -24,12 +23,7 @@ class ApiClient(context: Context) {
         private val JSON = "application/json; charset=utf-8".toMediaType()
     }
     private val appContext = context.applicationContext
-    private val prefs = EncryptedSharedPreferences.create(
-        context, "deadsmile-session",
-        MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private val prefs = EncryptedSessionStore(appContext)
     private val jar = object : CookieJar {
         override fun loadForRequest(url: HttpUrl): List<Cookie> {
             if (url.host != HOST) return emptyList()
