@@ -12,6 +12,15 @@ val releaseSigningConfigured = !releaseKeystorePath.isNullOrBlank() &&
     !releaseStorePassword.isNullOrBlank() &&
     !releaseKeyAlias.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank()
+val requireReleaseSigning = providers.gradleProperty("requireReleaseSigning").orNull
+    ?.toBooleanStrictOrNull() ?: false
+
+if (requireReleaseSigning && !releaseSigningConfigured) {
+    throw GradleException(
+        "Direct APK release signing is mandatory. Configure ANDROID_RELEASE_KEYSTORE_PATH, " +
+            "ANDROID_RELEASE_STORE_PASSWORD, ANDROID_RELEASE_KEY_ALIAS and ANDROID_RELEASE_KEY_PASSWORD."
+    )
+}
 
 android {
     namespace = "games.deadsmile.mobile"
@@ -31,8 +40,8 @@ android {
         applicationId = "com.deadsmilegames.companion"
         minSdk = 26
         targetSdk = 36
-        versionCode = providers.gradleProperty("appVersionCode").orElse("1001001").get().toInt()
-        versionName = providers.gradleProperty("appVersionName").orElse("1.1.1").get()
+        versionCode = providers.gradleProperty("appVersionCode").orElse("1001002").get().toInt()
+        versionName = providers.gradleProperty("appVersionName").orElse("1.1.2").get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {

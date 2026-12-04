@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   direct-apk:
-    if: github.ref_type == 'tag' || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Android v1.1.1'))
+    if: github.ref_type == 'tag' || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Android v1.1.2'))
     name: Build and publish direct-install APK
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -41,11 +41,11 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
             TAG="$GITHUB_REF_NAME"
           else
-            TAG="v1.1.1"
+            TAG="v1.1.2"
           fi
           VERSION="${TAG#v}"
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Use a version tag such as v1.1.1."
+            echo "::error::Use a version tag such as v1.1.2."
             exit 1
           fi
           IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
@@ -63,13 +63,33 @@ jobs:
           printf 'APP_VERSION_NAME=%s\n' "$VERSION" >> "$GITHUB_ENV"
           printf 'APP_VERSION_CODE=%s\n' "$VERSION_CODE" >> "$GITHUB_ENV"
 
+      - name: Configure direct APK release signing
+        env:
+          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${ANDROID_RELEASE_KEYSTORE_BASE64:-}" ]]; then
+            echo "::error::Configure the ANDROID_RELEASE_KEYSTORE_BASE64 secret before publishing a direct APK release."
+            exit 1
+          fi
+          KEYSTORE="$RUNNER_TEMP/deadsmile-direct-release.jks"
+          printf '%s' "$ANDROID_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          chmod 600 "$KEYSTORE"
+          echo "ANDROID_RELEASE_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+
       - name: Run unit tests
         run: gradle --no-daemon --stacktrace testDirectDebugUnitTest testPlayDebugUnitTest
 
       - name: Build direct-install APK
+        env:
+          ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           gradle --no-daemon --stacktrace assembleDirectRelease \
+            -PrequireReleaseSigning=true \
             -PappVersionName="$APP_VERSION_NAME" \
             -PappVersionCode="$APP_VERSION_CODE"
 
@@ -101,11 +121,11 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
             TAG="$GITHUB_REF_NAME"
           else
-            TAG="v1.1.1"
+            TAG="v1.1.2"
           fi
           gh release create "$TAG" --target "$GITHUB_SHA" \
             "$APK_ASSET#Deadsmile-Games-Android-v$APP_VERSION_NAME.apk" \
             --title "Deadsmile Games $APP_VERSION_NAME" \
             --notes "APK for direct installation on Android.
 
-          Signed with the Android development key, not a Google Play app-signing certificate. This is a direct-download APK; it is not a Google Play Store release. Android updates require a matching signing certificate."
+          Signed with the dedicated Deadsmile Games direct-distribution release key. This is a direct-download APK; it is not a Google Play Store release. Android updates require the matching signing certificate."

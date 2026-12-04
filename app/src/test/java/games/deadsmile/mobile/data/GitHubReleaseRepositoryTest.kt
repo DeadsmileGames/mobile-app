@@ -25,6 +25,15 @@ class GitHubReleaseRepositoryTest {
     }
 
     @Test
+    fun acceptsOnlyWellFormedSha256ReleaseAssetDigests() {
+        assertTrue(GitHubReleaseRepository.isValidSha256Digest("a".repeat(64)))
+        assertTrue(GitHubReleaseRepository.isValidSha256Digest("A".repeat(64)))
+        assertFalse(GitHubReleaseRepository.isValidSha256Digest("a".repeat(63)))
+        assertFalse(GitHubReleaseRepository.isValidSha256Digest("g".repeat(64)))
+        assertFalse(GitHubReleaseRepository.isValidSha256Digest("sha256:" + "a".repeat(64)))
+    }
+
+    @Test
     fun acceptsOnlyHttpsApkAssetsFromExpectedRepositoryReleasePath() {
         assertTrue(
             GitHubReleaseRepository.isTrustedApkUrl(

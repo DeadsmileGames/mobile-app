@@ -1,8 +1,7 @@
 package games.deadsmile.mobile.data
 
 import android.content.Context
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import games.deadsmile.mobile.BuildConfig
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -24,12 +23,7 @@ class ApiClient(context: Context) {
         private val JSON = "application/json; charset=utf-8".toMediaType()
     }
     private val appContext = context.applicationContext
-    private val prefs = EncryptedSharedPreferences.create(
-        context, "deadsmile-session",
-        MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private val prefs = EncryptedSessionStore(appContext)
     private val jar = object : CookieJar {
         override fun loadForRequest(url: HttpUrl): List<Cookie> {
             if (url.host != HOST) return emptyList()
@@ -63,7 +57,7 @@ class ApiClient(context: Context) {
                     .put("path", c.path).put("expiresAt", c.expiresAt).put("hostOnly", c.hostOnly)
                     .put("secure", c.secure).put("httpOnly", c.httpOnly)
             }
-            prefs.edit().putString("cookies", JSONArray(map.values).toString()).apply()
+            prefs.putString("cookies", JSONArray(map.values).toString())
         }
     }
     private val client = OkHttpClient.Builder().cookieJar(jar).connectTimeout(15, TimeUnit.SECONDS)
@@ -76,7 +70,7 @@ class ApiClient(context: Context) {
     fun patch(path: String, body: JSONObject) = request("PATCH", path, body)
     fun put(path: String, body: JSONObject) = request("PUT", path, body)
     fun delete(path: String, body: JSONObject? = null) = request("DELETE", path, body)
-    fun clearSession() { prefs.edit().remove("cookies").apply(); csrf = null }
+    fun clearSession() { prefs.remove("cookies"); csrf = null }
 
     @Synchronized private fun token(force: Boolean = false): String {
         if (!force) csrf?.let { return it }
@@ -99,7 +93,7 @@ class ApiClient(context: Context) {
         val selectedLanguage = appContext.getSharedPreferences("deadsmile-ui", Context.MODE_PRIVATE)
             .getString("app_language", "").orEmpty()
         val builder = Request.Builder().url(BASE + path).header("Accept", "application/json")
-            .header("User-Agent", "DeadsmileGamesCompanion/1.1.0")
+            .header("User-Agent", "DeadsmileGamesCompanion/" + BuildConfig.VERSION_NAME)
         when (selectedLanguage.lowercase(java.util.Locale.ROOT)) {
             "pt-br", "pt" -> builder.header("Accept-Language", "pt-BR")
             "en" -> builder.header("Accept-Language", "en")
