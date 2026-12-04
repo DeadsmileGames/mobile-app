@@ -152,7 +152,7 @@ RELEASE_CHECKS = [
     ("Android patch version is aligned across Gradle and CI package verification", '"1001002"' in GRADLE and '"1.1.2"' in GRADLE and "-PappVersionName=1.1.2 -PappVersionCode=1001002" in ANDROID_WORKFLOW and "versionCode='1001002' versionName='1.1.2'" in ANDROID_WORKFLOW),
     ("release trigger and main-branch tag agree on Android v1.1.2", "startsWith(github.event.head_commit.message, 'Release Android v1.1.2')" in RELEASE_WORKFLOW and RELEASE_WORKFLOW.count('TAG="v1.1.2"') == 2),
     ("production direct APK release requires the dedicated keystore and never falls back to the debug key", "-PrequireReleaseSigning=true" in RELEASE_WORKFLOW and "ANDROID_RELEASE_KEYSTORE_BASE64" in RELEASE_WORKFLOW and "signed with the Android development key" not in RELEASE_WORKFLOW),
-    ("release update assets are verified against GitHub SHA-256 metadata", "asset.optString(\"digest\")" in read(API_PATH) and "expectedSha256" in read(API_PATH) and "isValidSha256Digest" in read(TEST_DIR / "data/GitHubReleaseRepositoryTest.kt")),
+    ("release update assets are verified against GitHub SHA-256 metadata", "asset.optString(\"digest\")" in read(ROOT / "app/src/main/java/games/deadsmile/mobile/data/GitHubReleaseRepository.kt") and "expectedSha256" in read(ROOT / "app/src/main/java/games/deadsmile/mobile/data/GitHubReleaseRepository.kt") and "isValidSha256Digest" in read(TEST_DIR / "data/GitHubReleaseRepositoryTest.kt")),
     ("session cookies use Android Keystore AES-GCM encryption", "EncryptedSessionStore(appContext)" in API and "AndroidKeyStore" in read(ROOT / "app/src/main/java/games/deadsmile/mobile/data/EncryptedSessionStore.kt") and "AES/GCM/NoPadding" in read(ROOT / "app/src/main/java/games/deadsmile/mobile/data/EncryptedSessionStore.kt")),
 
 ]
