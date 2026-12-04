@@ -31,7 +31,8 @@ data class GitHubRelease(
     val draft: Boolean,
     val apkName: String?,
     val apkUrl: String?,
-    val apkSize: Long
+    val apkSize: Long,
+    val apkSha256: String? = null
 )
 
 object GitHubReleaseRepository {
@@ -90,17 +91,23 @@ object GitHubReleaseRepository {
                         var apkName: String? = null
                         var apkUrl: String? = null
                         var apkSize = 0L
+                        var apkSha256: String? = null
                         for (assetIndex in 0 until assets.length()) {
                             val asset = assets.optJSONObject(assetIndex) ?: continue
                             val name = asset.optString("name")
                             val url = asset.optString("browser_download_url")
                             if (!name.endsWith(".apk", ignoreCase = true) || !isTrustedApkUrl(url)) continue
+                            val digest = asset.optString("digest")
+                                .removePrefix("sha256:")
+                                .lowercase(java.util.Locale.ROOT)
+                                .takeIf { isValidSha256Digest(it) } ?: continue
                             val nameVersion = Regex("""(?i)(?:companion|mobile)[-_ ]v?(\d+(?:\.\d+){1,3})""")
                                 .find(name)?.groupValues?.getOrNull(1)
                             if (nameVersion != null && compareVersions(nameVersion, version) != 0) continue
                             apkName = name
                             apkUrl = url
                             apkSize = asset.optLong("size", 0L).coerceAtLeast(0L)
+                            apkSha256 = digest
                             break
                         }
                         add(
@@ -116,7 +123,8 @@ object GitHubReleaseRepository {
                                 draft = item.optBoolean("draft", false),
                                 apkName = apkName,
                                 apkUrl = apkUrl,
-                                apkSize = apkSize
+                                apkSize = apkSize,
+                                apkSha256 = apkSha256
                             )
                         )
                     }
@@ -130,7 +138,7 @@ object GitHubReleaseRepository {
 
     fun latestNewerRelease(releases: List<GitHubRelease>, installedVersion: String): GitHubRelease? =
         releases.asSequence()
-            .filter { !it.draft && !it.prerelease && it.apkUrl != null }
+            .filter { !it.draft && !it.prerelease && it.apkUrl != null && it.apkSha256 != null }
             .filter { compareVersions(it.version, installedVersion) > 0 }
             .maxWithOrNull { a, b -> compareVersions(a.version, b.version) }
 
@@ -156,6 +164,24 @@ object GitHubReleaseRepository {
         return aStable.compareTo(bStable)
     }
 
+    internal fun isValidSha256Digest(value: String): Boolean =
+        Regex("^[0-9a-f]{64}$").matches(value.lowercase(java.util.Locale.ROOT))
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { byte ->
+            "%02x".format(byte.toInt() and 0xff)
+        }
+    }
+
     internal fun isTrustedApkUrl(value: String): Boolean {
         val uri = runCatching { java.net.URI(value) }.getOrNull() ?: return false
         val path = uri.path.orEmpty()
@@ -177,12 +203,18 @@ object GitHubReleaseRepository {
 
     fun cachedFile(context: Context, release: GitHubRelease): File? {
         val file = updateFile(context, release.version)
-        return file.takeIf { it.isFile && it.length() in 1..MAX_APK_BYTES && isCompatibleApk(context, it, release.version) }
+        return file.takeIf {
+            it.isFile && it.length() in 1..MAX_APK_BYTES &&
+                release.apkSha256?.let { expected -> sha256(it).equals(expected, ignoreCase = true) } == true &&
+                isCompatibleApk(context, it, release.version)
+        }
     }
 
     suspend fun download(context: Context, release: GitHubRelease, onProgress: suspend (Int) -> Unit): File =
         withContext(Dispatchers.IO) {
             val url = release.apkUrl ?: throw IOException("Esta release não contém um APK.")
+            val expectedSha256 = release.apkSha256?.takeIf(::isValidSha256Digest)
+                ?: throw IOException("Esta release não publicou um digest SHA-256 válido para o APK.")
             if (!isTrustedApkUrl(url)) throw IOException("O link do APK não pertence às releases oficiais de Deadsmile Games.")
             if (release.apkSize > MAX_APK_BYTES) throw IOException("O APK ultrapassa o tamanho máximo permitido.")
 
@@ -196,6 +228,7 @@ object GitHubReleaseRepository {
             val temp = File(target.parentFile, target.name + ".part")
             target.parentFile?.mkdirs()
             temp.delete()
+            val downloadDigest = MessageDigest.getInstance("SHA-256")
             downloadClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw IOException("O download falhou (HTTP ${response.code}).")
                 if (!response.request.url.isHttps) throw IOException("O download não permaneceu em HTTPS.")
@@ -213,6 +246,7 @@ object GitHubReleaseRepository {
                             received += count
                             if (received > MAX_APK_BYTES) throw IOException("O APK ultrapassa o tamanho máximo permitido.")
                             output.write(buffer, 0, count)
+                            downloadDigest.update(buffer, 0, count)
                             val percent = if (expectedBytes > 0L) ((received * 100L) / expectedBytes).toInt().coerceIn(0, 100) else 0
                             if (percent != lastPercent) {
                                 lastPercent = percent
@@ -224,6 +258,13 @@ object GitHubReleaseRepository {
                 }
             }
             if (!temp.isFile || temp.length() == 0L) throw IOException("O arquivo de atualização ficou vazio.")
+            val actualSha256 = downloadDigest.digest().joinToString("") { byte ->
+                "%02x".format(byte.toInt() and 0xff)
+            }
+            if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
+                temp.delete()
+                throw IOException("O digest SHA-256 do APK não corresponde ao publicado pelo GitHub.")
+            }
             if (!isCompatibleApk(context, temp, release.version)) {
                 temp.delete()
                 throw IOException("O APK não corresponde ao app instalado ou foi assinado com outra chave. A atualização foi bloqueada.")
