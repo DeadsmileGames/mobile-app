@@ -14,3 +14,16 @@
   <img src="https://img.shields.io/badge/PLATFORM-ANDROID-green" alt="Platform: Android">
   <img src="https://img.shields.io/badge/TECH-Kotlin%20%7C%20Jetpack%20Compose-blue" alt="Kotlin and Jetpack Compose">
 </p>
+
+
+## Release security
+
+Production direct APK releases are signed with a dedicated Android release keystore. Configure these repository Actions secrets before publishing:
+
+- `ANDROID_RELEASE_KEYSTORE_BASE64`
+- `ANDROID_RELEASE_STORE_PASSWORD`
+- `ANDROID_RELEASE_KEY_ALIAS`
+- `ANDROID_RELEASE_KEY_PASSWORD`
+
+The release workflow fails closed if any secret is missing and never publishes a debug-signed APK. The in-app updater verifies the official GitHub release asset SHA-256 digest and the APK package, version and signer certificate before installation. The direct APK is not a Google Play Store release.
+
