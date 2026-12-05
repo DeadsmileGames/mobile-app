@@ -139,6 +139,7 @@ RELEASE_CHECKS = [
     ("CI smoke-builds the direct release APK", "assembleDirectRelease" in ANDROID_WORKFLOW and "bundlePlayRelease" not in ANDROID_WORKFLOW),
     ("CI verifies the direct APK package and permissions", "REQUEST_INSTALL_PACKAGES" in ANDROID_WORKFLOW and "verify --verbose" in ANDROID_WORKFLOW),
     ("release workflow builds only the direct APK", "assembleDirectRelease" in RELEASE_WORKFLOW and "bundlePlayRelease" not in RELEASE_WORKFLOW and ".aab" not in RELEASE_WORKFLOW),
+    ("non-release pushes exit cleanly without publishing", "skip-nonrelease:" in RELEASE_WORKFLOW and "No Android release requested for this commit." in RELEASE_WORKFLOW),
     ("release workflow validates package and target API", "com.deadsmilegames.companion" in RELEASE_WORKFLOW and "targetSdkVersion:'36'" in RELEASE_WORKFLOW),
     ("QA APK may use the debug key but production direct APK releases require the dedicated keystore", 'signingConfigs.getByName("debug")' in GRADLE and "-PrequireReleaseSigning=true" in RELEASE_WORKFLOW and "ANDROID_RELEASE_KEYSTORE_BASE64" in RELEASE_WORKFLOW),
     ("release workflow publishes one APK asset", "APK_ASSET#Deadsmile-Games-Companion-v" in RELEASE_WORKFLOW and "SHA256SUMS.txt" not in RELEASE_WORKFLOW),

@@ -14,6 +14,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  skip-nonrelease:
+    if: github.ref_type == 'branch' && !(github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Android v1.1.2'))
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Skip non-release commit
+        run: echo "No Android release requested for this commit."
+
   direct-apk:
     if: github.ref_type == 'tag' || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Android v1.1.2'))
     name: Build and publish direct-install APK
