@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   skip-nonrelease:
-    if: github.ref_type == 'branch' && !(github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Android v1.1.2'))
+    if: ${{ github.ref_type == 'branch' && (github.ref != 'refs/heads/main' || startsWith(github.event.head_commit.message, 'Release Android v1.1.2') == false) }}
     runs-on: ubuntu-24.04
     steps:
       - name: Skip non-release commit
