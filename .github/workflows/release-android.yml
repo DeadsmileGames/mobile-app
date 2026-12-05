@@ -5,30 +5,78 @@ on:
     branches: [main]
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Semantic version to publish (for example 1.1.2)"
+        required: true
+        type: string
+        default: "1.1.2"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-apk-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  skip-nonrelease:
-    if: ${{ github.ref_type == 'branch' && (github.ref != 'refs/heads/main' || startsWith(github.event.head_commit.message, 'Release Android v1.1.2') == false) }}
+  release-gate:
+    name: Decide whether this push publishes an APK
     runs-on: ubuntu-24.04
+    outputs:
+      publish: ${{ steps.decision.outputs.publish }}
+      tag: ${{ steps.decision.outputs.tag }}
     steps:
-      - name: Skip non-release commit
-        run: echo "No Android release requested for this commit."
+      - name: Evaluate release trigger
+        id: decision
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_COMMIT: ${{ github.event.head_commit.message }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          TAG=""
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+              echo "::error::Manual APK releases must be started from the main branch."
+              exit 1
+            fi
+            VERSION="$REQUESTED_VERSION"
+            [[ "$VERSION" =~ ^v ]] || VERSION="v$VERSION"
+            TAG="$VERSION"
+          elif [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            TAG="$GITHUB_REF_NAME"
+          elif [[ "$GITHUB_REF" == "refs/heads/main" && "$RELEASE_COMMIT" =~ ^Release\ Android\ (v[0-9]+\.[0-9]+\.[0-9]+) ]]; then
+            TAG="${BASH_REMATCH[1]}"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            echo "No Android APK release requested for this commit."
+            exit 0
+          fi
+
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Use a version tag such as v1.1.2."
+            exit 1
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Android release requested: $TAG"
 
   direct-apk:
-    if: github.ref_type == 'tag' || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Android v1.1.2'))
+    needs: release-gate
+    if: needs.release-gate.outputs.publish == 'true'
     name: Build and publish direct-install APK
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
 
       - name: Set up JDK 17
         uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d1652
@@ -42,19 +90,12 @@ jobs:
           gradle-version: '8.13'
 
       - name: Verify source and release version
+        env:
+          RELEASE_TAG: ${{ needs.release-gate.outputs.tag }}
         run: |
           set -euo pipefail
           python3 scripts/verify_companion_design.py
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            TAG="$GITHUB_REF_NAME"
-          else
-            TAG="v1.1.2"
-          fi
-          VERSION="${TAG#v}"
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Use a version tag such as v1.1.2."
-            exit 1
-          fi
+          VERSION="${RELEASE_TAG#v}"
           IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
           if (( MAJOR > 2000 || MINOR > 999 || PATCH > 999 )); then
             echo "::error::Version components are out of range."
@@ -76,7 +117,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "${ANDROID_RELEASE_KEYSTORE_BASE64:-}" ]]; then
-            echo "::error::Configure the ANDROID_RELEASE_KEYSTORE_BASE64 secret before publishing a direct APK release."
+            echo "::error::Configure ANDROID_RELEASE_KEYSTORE_BASE64 and the signing passwords as GitHub Actions secrets before publishing. A self-generated Android keystore is free; keep the same key for every release."
             exit 1
           fi
           KEYSTORE="$RUNNER_TEMP/deadsmile-direct-release.jks"
@@ -88,7 +129,7 @@ jobs:
       - name: Run unit tests
         run: gradle --no-daemon --stacktrace testDirectDebugUnitTest testPlayDebugUnitTest
 
-      - name: Build direct-install APK
+      - name: Build and verify direct-install APK
         env:
           ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
           ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
@@ -123,16 +164,41 @@ jobs:
       - name: Publish APK release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.release-gate.outputs.tag }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            TAG="$GITHUB_REF_NAME"
-          else
-            TAG="v1.1.2"
-          fi
-          gh release create "$TAG" --target "$GITHUB_SHA" \
-            "$APK_ASSET#Deadsmile-Games-Companion-v$APP_VERSION_NAME.apk" \
-            --title "Deadsmile Games Companion $APP_VERSION_NAME" \
-            --notes "APK for direct installation on Android.
+          NOTES="APK for direct installation on Android.
 
-Signed with the dedicated Deadsmile Games direct-distribution release key. This is a direct-download APK; it is not a Google Play Store release. Android updates require the matching signing certificate."
+          Signed with the dedicated Deadsmile Games direct-distribution release key. This is a direct-download APK; it is not a Google Play Store release. Android updates require the matching signing certificate."
+          if TAG_REF_JSON="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" 2>/dev/null)"; then
+            TAG_REF_TYPE="$(printf '%s' "$TAG_REF_JSON" | jq -r '.object.type')"
+            TAG_REF_SHA="$(printf '%s' "$TAG_REF_JSON" | jq -r '.object.sha')"
+            TAG_TARGET_TYPE="$TAG_REF_TYPE"
+            TAG_TARGET_SHA="$TAG_REF_SHA"
+            if [[ "$TAG_REF_TYPE" == "tag" ]]; then
+              TAG_OBJECT_JSON="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$TAG_REF_SHA")"
+              TAG_TARGET_TYPE="$(printf '%s' "$TAG_OBJECT_JSON" | jq -r '.object.type')"
+              TAG_TARGET_SHA="$(printf '%s' "$TAG_OBJECT_JSON" | jq -r '.object.sha')"
+            fi
+            if [[ "$TAG_TARGET_TYPE" != "commit" || "$TAG_TARGET_SHA" != "$GITHUB_SHA" ]]; then
+              echo "::error::The existing release tag does not point to the commit tested by this workflow."
+              exit 1
+            fi
+          elif gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::An existing release has no verifiable Git tag."
+            exit 1
+          fi
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" \
+              "$APK_ASSET#Deadsmile-Games-Companion-v$APP_VERSION_NAME.apk" \
+              --clobber
+            gh release edit "$RELEASE_TAG" \
+              --title "Deadsmile Games Companion $APP_VERSION_NAME" \
+              --notes "$NOTES"
+          else
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" \
+              "$APK_ASSET#Deadsmile-Games-Companion-v$APP_VERSION_NAME.apk" \
+              --title "Deadsmile Games Companion $APP_VERSION_NAME" \
+              --notes "$NOTES"
+          fi
