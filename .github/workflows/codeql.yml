@@ -48,6 +48,6 @@ jobs:
           build-mode: manual
 
       - name: Build direct and Play variants for analysis
-        run: gradle --no-daemon --stacktrace assembleDirectDebug assemblePlayDebug
+        run: gradle --no-daemon --no-build-cache --rerun-tasks --stacktrace assembleDirectDebug assemblePlayDebug
 
       - uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370
