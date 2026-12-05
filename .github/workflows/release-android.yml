@@ -37,7 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           TAG=""
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" == "refs/heads/main" ]]; then
             VERSION="$REQUESTED_VERSION"
             [[ "$VERSION" =~ ^v ]] || VERSION="v$VERSION"
             TAG="$VERSION"
@@ -153,11 +153,9 @@ jobs:
           printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'36'"
           printf '%s\n' "$("$AAPT" dump permissions "$APK")" | grep -F "android.permission.REQUEST_INSTALL_PACKAGES"
 
-          cp "$APK" "$RUNNER_TEMP/Deadsmile-Games-Companion.apk"
           cp "$APK" "$RUNNER_TEMP/Deadsmile-Games-Companion-v$APP_VERSION_NAME.apk"
-          sha256sum "$RUNNER_TEMP/Deadsmile-Games-Companion.apk"
-          printf 'APK_ASSET=%s\n' "$RUNNER_TEMP/Deadsmile-Games-Companion.apk" >> "$GITHUB_ENV"
-          printf 'APK_VERSIONED_ASSET=%s\n' "$RUNNER_TEMP/Deadsmile-Games-Companion-v$APP_VERSION_NAME.apk" >> "$GITHUB_ENV"
+          sha256sum "$RUNNER_TEMP/Deadsmile-Games-Companion-v$APP_VERSION_NAME.apk"
+          printf 'APK_ASSET=%s\n' "$RUNNER_TEMP/Deadsmile-Games-Companion-v$APP_VERSION_NAME.apk" >> "$GITHUB_ENV"
 
       - name: Publish APK release
         env:
@@ -169,17 +167,29 @@ jobs:
 
           Signed with the dedicated Deadsmile Games direct-distribution release key. This is a direct-download APK; it is not a Google Play Store release. Android updates require the matching signing certificate."
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            TAG_REF_JSON="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG")"
+            TAG_REF_TYPE="$(printf '%s' "$TAG_REF_JSON" | jq -r '.object.type')"
+            TAG_REF_SHA="$(printf '%s' "$TAG_REF_JSON" | jq -r '.object.sha')"
+            TAG_TARGET_TYPE="$TAG_REF_TYPE"
+            TAG_TARGET_SHA="$TAG_REF_SHA"
+            if [[ "$TAG_REF_TYPE" == "tag" ]]; then
+              TAG_OBJECT_JSON="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$TAG_REF_SHA")"
+              TAG_TARGET_TYPE="$(printf '%s' "$TAG_OBJECT_JSON" | jq -r '.object.type')"
+              TAG_TARGET_SHA="$(printf '%s' "$TAG_OBJECT_JSON" | jq -r '.object.sha')"
+            fi
+            if [[ "$TAG_TARGET_TYPE" != "commit" || "$TAG_TARGET_SHA" != "$GITHUB_SHA" ]]; then
+              echo "::error::The existing release tag does not point to the commit tested by this workflow."
+              exit 1
+            fi
             gh release upload "$RELEASE_TAG" \
-              "$APK_ASSET#Deadsmile-Games-Companion.apk" \
-              "$APK_VERSIONED_ASSET#Deadsmile-Games-Companion-v$APP_VERSION_NAME.apk" \
+              "$APK_ASSET#Deadsmile-Games-Companion-v$APP_VERSION_NAME.apk" \
               --clobber
             gh release edit "$RELEASE_TAG" \
               --title "Deadsmile Games Companion $APP_VERSION_NAME" \
               --notes "$NOTES"
           else
             gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" \
-              "$APK_ASSET#Deadsmile-Games-Companion.apk" \
-              "$APK_VERSIONED_ASSET#Deadsmile-Games-Companion-v$APP_VERSION_NAME.apk" \
+              "$APK_ASSET#Deadsmile-Games-Companion-v$APP_VERSION_NAME.apk" \
               --title "Deadsmile Games Companion $APP_VERSION_NAME" \
               --notes "$NOTES"
           fi
