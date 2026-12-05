@@ -356,8 +356,8 @@ private fun DeadsmileRoot(
 
     val beginUpdateDownload: (GitHubRelease) -> Unit = { release ->
         updateScope.launch {
-            if ((!BuildConfig.IS_DIRECT_DISTRIBUTION || BuildConfig.DEBUG)) {
-                autoUpdateError = "A instalação automática exige a versão de distribuição assinada."
+            if ((!BuildConfig.IS_DIRECT_DISTRIBUTION || BuildConfig.DEBUG || !BuildConfig.HAS_PERSISTENT_RELEASE_KEY)) {
+                autoUpdateError = "A instalação automática exige uma chave de distribuição persistente."
             } else {
                 updateBusyVersion = release.version
                 updateProgress = 0
@@ -409,7 +409,7 @@ private fun DeadsmileRoot(
     }
 
     LaunchedEffect(tourStage, releasesLoading, releases) {
-        if (tourStage >= 0 || releasesLoading || (!BuildConfig.IS_DIRECT_DISTRIBUTION || BuildConfig.DEBUG)) return@LaunchedEffect
+        if (tourStage >= 0 || releasesLoading || (!BuildConfig.IS_DIRECT_DISTRIBUTION || BuildConfig.DEBUG || !BuildConfig.HAS_PERSISTENT_RELEASE_KEY)) return@LaunchedEffect
         val newest = GitHubReleaseRepository.latestNewerRelease(releases, BuildConfig.VERSION_NAME) ?: return@LaunchedEffect
         if (updateBusyVersion == null) beginUpdateDownload(newest)
     }
@@ -583,7 +583,7 @@ private fun DeadsmileRoot(
                     updateBusyVersion = updateBusyVersion,
                     updateProgress = updateProgress,
                     autoUpdateError = autoUpdateError,
-                    allowInstall = (BuildConfig.IS_DIRECT_DISTRIBUTION && !BuildConfig.DEBUG),
+                    allowInstall = (BuildConfig.IS_DIRECT_DISTRIBUTION && !BuildConfig.DEBUG && BuildConfig.HAS_PERSISTENT_RELEASE_KEY),
                     isPlayDistribution = !BuildConfig.IS_DIRECT_DISTRIBUTION,
                     onRefresh = ::refreshReleases,
                     onInstall = beginUpdateDownload,
@@ -1444,7 +1444,6 @@ private fun AccountScreen(state: UiState, pad: PaddingValues, vm: AppViewModel, 
     var password by rememberSaveable { mutableStateOf("") }
     var username by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
-    var registerMode by rememberSaveable { mutableStateOf(false) }
 
     var profileBio by rememberSaveable { mutableStateOf("") }
     var websiteUrl by rememberSaveable { mutableStateOf("") }
@@ -1699,12 +1698,11 @@ private fun AccountScreen(state: UiState, pad: PaddingValues, vm: AppViewModel, 
                     verticalArrangement = Arrangement.spacedBy(13.dp)
                 ) {
                     Text(
-                        if (state.twoFactor) "Confirme que é você" else if (registerMode) "Crie sua conta" else "Bom ter você de volta",
+                        if (state.twoFactor) "Confirme que é você" else "Bom ter você de volta",
                         style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold
                     )
                     Text(
                         if (state.twoFactor) "Digite o código do seu autenticador para continuar."
-                        else if (registerMode) "Entre para acompanhar seus jogos e novidades."
                         else "Entre para acessar sua biblioteca e seu perfil.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1718,10 +1716,6 @@ private fun AccountScreen(state: UiState, pad: PaddingValues, vm: AppViewModel, 
                             if (state.busy) CircularProgressIndicator(Modifier.size(19.dp), strokeWidth = 2.dp) else Text("Confirmar código")
                         }
                     } else {
-                        if (registerMode) OutlinedTextField(
-                            username, { username = it }, label = { Text("Nome de usuário") }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
                         OutlinedTextField(
                             email, { email = it.trim() }, label = { Text("E-mail") }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
@@ -1733,15 +1727,15 @@ private fun AccountScreen(state: UiState, pad: PaddingValues, vm: AppViewModel, 
                             modifier = Modifier.fillMaxWidth()
                         )
                         Button(
-                            onClick = { if (registerMode) vm.register(username, email, password) else vm.login(email, password) },
-                            enabled = !state.busy && email.contains("@") && password.isNotBlank() && (!registerMode || username.trim().length in 3..24),
+                            onClick = { vm.login(email, password) },
+                            enabled = !state.busy && email.contains("@") && password.isNotBlank(),
                             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                         ) {
                             if (state.busy) CircularProgressIndicator(Modifier.size(19.dp), strokeWidth = 2.dp)
-                            else Text(if (registerMode) "Criar conta" else "Entrar")
+                            else Text("Entrar")
                         }
-                        TextButton(onClick = { registerMode = !registerMode }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (registerMode) "Já tenho uma conta" else "Criar uma conta")
+                        TextButton(onClick = { openExternal(context, "https://deadsmilegames.onrender.com/register") }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Criar uma conta")
                         }
                         TextButton(onClick = { openExternal(context, "https://deadsmilegames.onrender.com") }, modifier = Modifier.fillMaxWidth()) {
                             Text("Precisa de ajuda com a conta?")

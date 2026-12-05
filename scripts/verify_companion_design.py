@@ -11,6 +11,7 @@ RELEASE_WORKFLOW_PATH = ROOT / ".github/workflows/release-android.yml"
 UPDATES_PATH = ROOT / "app/src/main/java/games/deadsmile/mobile/UpdatesScreen.kt"
 STRINGS_PATH = ROOT / "app/src/main/res/values/strings.xml"
 STRINGS_EN_PATH = ROOT / "app/src/main/res/values-en/strings.xml"
+STRINGS_ES_PATH = ROOT / "app/src/main/res/values-es/strings.xml"
 ANDROID_WORKFLOW_PATH = ROOT / ".github/workflows/android-apk.yml"
 MAIN_PATH = ROOT / "app/src/main/java/games/deadsmile/mobile/MainActivity.kt"
 I18N_PATH = ROOT / "app/src/main/java/games/deadsmile/mobile/AppI18n.kt"
@@ -40,6 +41,7 @@ RELEASE_WORKFLOW = read(RELEASE_WORKFLOW_PATH)
 UPDATES = read(UPDATES_PATH)
 STRINGS = read(STRINGS_PATH)
 STRINGS_EN = read(STRINGS_EN_PATH)
+STRINGS_ES = read(STRINGS_ES_PATH)
 ANDROID_WORKFLOW = read(ANDROID_WORKFLOW_PATH)
 
 def function_block(source: str, name: str) -> str:
@@ -102,7 +104,6 @@ LOCALIZED_UI_KEYS = (
     "Jogo adicionado à lista de desejos.",
     "Digite o código de autenticação em duas etapas.",
     "Autenticação concluída.",
-    "Conta criada. Confira seu e-mail para concluir a verificação.",
     "Você saiu da conta.",
     "Não foi possível conectar. Confira sua internet e tente novamente.",
     "E-mail ou senha não conferem.",
@@ -132,14 +133,16 @@ RELEASE_CHECKS = [
     ("base manifest has no package installation permission", "REQUEST_INSTALL_PACKAGES" not in MANIFEST),
     ("direct manifest retains update permission", "REQUEST_INSTALL_PACKAGES" in DIRECT_MANIFEST),
     ("Play update UI defers updates to Google Play", 'isPlayDistribution -> "As atualizações desta versão são gerenciadas pela Google Play."' in UPDATES),
-    ("launcher label is the public app name", '<string name="app_name">Deadsmile Games</string>' in STRINGS),
-    ("English launcher label matches the public app name", '<string name="app_name">Deadsmile Games</string>' in STRINGS_EN),
+    ("Companion label is used in Portuguese resources", '<string name="app_name">Deadsmile Games Companion</string>' in STRINGS),
+    ("Companion label is used in English resources", '<string name="app_name">Deadsmile Games Companion</string>' in STRINGS_EN),
+    ("Companion label is used in Spanish resources", '<string name="app_name">Deadsmile Games Companion</string>' in STRINGS_ES),
     ("CI smoke-builds the direct release APK", "assembleDirectRelease" in ANDROID_WORKFLOW and "bundlePlayRelease" not in ANDROID_WORKFLOW),
     ("CI verifies the direct APK package and permissions", "REQUEST_INSTALL_PACKAGES" in ANDROID_WORKFLOW and "verify --verbose" in ANDROID_WORKFLOW),
     ("release workflow builds only the direct APK", "assembleDirectRelease" in RELEASE_WORKFLOW and "bundlePlayRelease" not in RELEASE_WORKFLOW and ".aab" not in RELEASE_WORKFLOW),
+    ("non-release pushes exit cleanly without publishing", "skip-nonrelease:" in RELEASE_WORKFLOW and "No Android release requested for this commit." in RELEASE_WORKFLOW),
     ("release workflow validates package and target API", "com.deadsmilegames.companion" in RELEASE_WORKFLOW and "targetSdkVersion:'36'" in RELEASE_WORKFLOW),
     ("QA APK may use the debug key but production direct APK releases require the dedicated keystore", 'signingConfigs.getByName("debug")' in GRADLE and "-PrequireReleaseSigning=true" in RELEASE_WORKFLOW and "ANDROID_RELEASE_KEYSTORE_BASE64" in RELEASE_WORKFLOW),
-    ("release workflow publishes one APK asset", "APK_ASSET#Deadsmile-Games-Android-v" in RELEASE_WORKFLOW and "SHA256SUMS.txt" not in RELEASE_WORKFLOW),
+    ("release workflow publishes one APK asset", "APK_ASSET#Deadsmile-Games-Companion-v" in RELEASE_WORKFLOW and "SHA256SUMS.txt" not in RELEASE_WORKFLOW),
     ("logout closes the authenticated socket", "restartRealtimeForSessionChange()" in VM[VM.index("fun logout()"):VM.index("fun dismiss()")]),
     ("logout clears cached private preferences", "privacy = PrivacyOptions()" in VM[VM.index("fun logout()"):VM.index("fun dismiss()")]),
     ("release tag points at the tested commit", 'gh release create "$TAG" --target "$GITHUB_SHA"' in RELEASE_WORKFLOW),
@@ -154,6 +157,9 @@ RELEASE_CHECKS = [
     ("production direct APK release requires the dedicated keystore and never falls back to the debug key", "-PrequireReleaseSigning=true" in RELEASE_WORKFLOW and "ANDROID_RELEASE_KEYSTORE_BASE64" in RELEASE_WORKFLOW and "signed with the Android development key" not in RELEASE_WORKFLOW),
     ("release update assets are verified against GitHub SHA-256 metadata", "asset.optString(\"digest\")" in read(ROOT / "app/src/main/java/games/deadsmile/mobile/data/GitHubReleaseRepository.kt") and "expectedSha256" in read(ROOT / "app/src/main/java/games/deadsmile/mobile/data/GitHubReleaseRepository.kt") and "isValidSha256Digest" in read(TEST_DIR / "data/GitHubReleaseRepositoryTest.kt")),
     ("session cookies use Android Keystore AES-GCM encryption", "EncryptedSessionStore(appContext)" in API and "AndroidKeyStore" in read(ROOT / "app/src/main/java/games/deadsmile/mobile/data/EncryptedSessionStore.kt") and "AES/GCM/NoPadding" in read(ROOT / "app/src/main/java/games/deadsmile/mobile/data/EncryptedSessionStore.kt")),
+    ("native login matches the API launcher-login route", 'api.post("/auth/launcher-login"' in VM and "mobile-login" not in VM),
+    ("account registration uses website reCAPTCHA and date-of-birth flow", 'https://deadsmilegames.onrender.com/register' in MAIN and "mobile-register" not in VM),
+    ("debug-key direct APKs cannot attempt self-updates", 'buildConfigField("boolean", "HAS_PERSISTENT_RELEASE_KEY", releaseSigningConfigured.toString())' in GRADLE and "!BuildConfig.HAS_PERSISTENT_RELEASE_KEY" in MAIN),
 
 ]
 

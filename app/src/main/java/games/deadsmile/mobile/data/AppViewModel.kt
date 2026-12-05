@@ -517,7 +517,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (mutable.value.busy) return@launch
         mutable.value = mutable.value.copy(busy = true, error = null, message = null)
         try {
-            val result = withContext(Dispatchers.IO) { api.post("/auth/mobile-login", JSONObject().put("email", email.trim()).put("password", password)) }
+            val result = withContext(Dispatchers.IO) { api.post("/auth/launcher-login", JSONObject().put("email", email.trim()).put("password", password)) }
             if (result.optBoolean("requiresTwoFactor")) mutable.value = mutable.value.copy(twoFactor = true, message = "Digite o código de autenticação em duas etapas.")
             else { mutable.value = mutable.value.copy(message = "Login realizado.", twoFactor = false); account() }
         } catch (e: Exception) { mutable.value = mutable.value.copy(error = safe(e)) }
@@ -529,14 +529,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { api.post("/auth/verify-2fa", JSONObject().put("token", code.trim())) }
             mutable.value = mutable.value.copy(twoFactor = false, message = "Autenticação concluída.")
             account()
-        } catch (e: Exception) { mutable.value = mutable.value.copy(error = safe(e)) }
-        finally { mutable.value = mutable.value.copy(busy = false) }
-    }
-    fun register(username: String, email: String, password: String) = viewModelScope.launch {
-        mutable.value = mutable.value.copy(busy = true, error = null, message = null)
-        try {
-            withContext(Dispatchers.IO) { api.post("/auth/mobile-register", JSONObject().put("username", username.trim()).put("email", email.trim()).put("password", password)) }
-            mutable.value = mutable.value.copy(message = "Conta criada. Confira seu e-mail para concluir a verificação.")
         } catch (e: Exception) { mutable.value = mutable.value.copy(error = safe(e)) }
         finally { mutable.value = mutable.value.copy(busy = false) }
     }

@@ -59,7 +59,7 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK"
           BADGING="$("$AAPT" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -F "package: name='com.deadsmilegames.companion' versionCode='1001002' versionName='1.1.2'"
-          printf '%s\n' "$BADGING" | grep -F "application-label:'Deadsmile Games'"
+          printf '%s\n' "$BADGING" | grep -F "application-label:'Deadsmile Games Companion'"
           printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'36'"
           printf '%s\n' "$("$AAPT" dump permissions "$APK")" | grep -F "android.permission.REQUEST_INSTALL_PACKAGES"
           sha256sum "$APK"
