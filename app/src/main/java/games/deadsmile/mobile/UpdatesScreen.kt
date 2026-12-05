@@ -84,7 +84,7 @@ fun UpdatesScreen(
                 Text(
                     when {
                         isPlayDistribution -> "As atualizações desta versão são gerenciadas pela Google Play."
-                        !allowInstall -> "Atualizações automáticas disponíveis apenas no APK assinado para distribuição direta."
+                        !allowInstall -> "Atualizações automáticas exigem uma chave de distribuição persistente."
                         loading -> "Verificando as releases do GitHub…"
                         releases.isEmpty() -> "Ainda não há releases publicadas para Deadsmile Games."
                         else -> "Histórico público de versões e arquivos disponibilizados pelo projeto."
@@ -179,7 +179,7 @@ fun UpdatesScreen(
                                     ) {
                                         androidx.compose.material3.Icon(Icons.Default.Download, contentDescription = null)
                                         Spacer(Modifier.padding(horizontal = 3.dp))
-                                        Text(if (allowInstall) "Instalar atualização" else "Build de distribuição necessária")
+                                        Text(if (allowInstall) "Instalar atualização" else "Chave de assinatura estável necessária")
                                     }
                                 }
                                 if (release.htmlUrl.isNotBlank()) {
