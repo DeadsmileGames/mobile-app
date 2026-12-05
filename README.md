@@ -25,5 +25,5 @@ Production direct APK releases are signed with a dedicated Android release keyst
 - `ANDROID_RELEASE_KEY_ALIAS`
 - `ANDROID_RELEASE_KEY_PASSWORD`
 
-The release workflow fails closed if any secret is missing and never publishes a debug-signed APK. The in-app updater verifies the official GitHub release asset SHA-256 digest and the APK package, version and signer certificate before installation. The direct APK is not a Google Play Store release.
+The production release workflow fails closed if any secret is missing and never publishes a debug-signed release. The separate CI artifact workflow can still build a directly installable APK with the Android SDK debug key, without a paid certificate or signing service. That QA APK is not a stable update channel: automatic in-app updates stay disabled until a persistent release keystore is configured. The in-app updater verifies the official GitHub release asset SHA-256 digest, APK package, version and signer certificate before installation. The direct APK is not a Google Play Store release.
 
