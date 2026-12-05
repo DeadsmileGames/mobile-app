@@ -37,7 +37,11 @@ jobs:
         run: |
           set -euo pipefail
           TAG=""
-          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" == "refs/heads/main" ]]; then
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+              echo "::error::Manual APK releases must be started from the main branch."
+              exit 1
+            fi
             VERSION="$REQUESTED_VERSION"
             [[ "$VERSION" =~ ^v ]] || VERSION="v$VERSION"
             TAG="$VERSION"
@@ -166,8 +170,7 @@ jobs:
           NOTES="APK for direct installation on Android.
 
           Signed with the dedicated Deadsmile Games direct-distribution release key. This is a direct-download APK; it is not a Google Play Store release. Android updates require the matching signing certificate."
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            TAG_REF_JSON="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG")"
+          if TAG_REF_JSON="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" 2>/dev/null)"; then
             TAG_REF_TYPE="$(printf '%s' "$TAG_REF_JSON" | jq -r '.object.type')"
             TAG_REF_SHA="$(printf '%s' "$TAG_REF_JSON" | jq -r '.object.sha')"
             TAG_TARGET_TYPE="$TAG_REF_TYPE"
@@ -181,6 +184,12 @@ jobs:
               echo "::error::The existing release tag does not point to the commit tested by this workflow."
               exit 1
             fi
+          elif gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::An existing release has no verifiable Git tag."
+            exit 1
+          fi
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" \
               "$APK_ASSET#Deadsmile-Games-Companion-v$APP_VERSION_NAME.apk" \
               --clobber
