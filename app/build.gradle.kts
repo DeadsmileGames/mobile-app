@@ -42,6 +42,7 @@ android {
         targetSdk = 36
         versionCode = providers.gradleProperty("appVersionCode").orElse("1001002").get().toInt()
         versionName = providers.gradleProperty("appVersionName").orElse("1.1.2").get()
+        buildConfigField("boolean", "HAS_PERSISTENT_RELEASE_KEY", releaseSigningConfigured.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
