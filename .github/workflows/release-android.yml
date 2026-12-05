@@ -7,28 +7,47 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-apk-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  skip-nonrelease:
-    if: ${{ github.ref_type == 'branch' && (github.ref != 'refs/heads/main' || startsWith(github.event.head_commit.message, 'Release Android v1.1.2') == false) }}
+  release-gate:
+    name: Decide whether this push publishes an APK
     runs-on: ubuntu-24.04
+    outputs:
+      publish: ${{ steps.decision.outputs.publish }}
     steps:
-      - name: Skip non-release commit
-        run: echo "No Android release requested for this commit."
+      - name: Evaluate release trigger
+        id: decision
+        env:
+          RELEASE_COMMIT: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF" == "refs/heads/main" && "$RELEASE_COMMIT" == "Release Android v1.1.2"* ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "No Android APK release requested for this commit."
+          fi
 
   direct-apk:
-    if: github.ref_type == 'tag' || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Android v1.1.2'))
+    needs: release-gate
+    if: needs.release-gate.outputs.publish == 'true'
     name: Build and publish direct-install APK
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
 
       - name: Set up JDK 17
         uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d1652
