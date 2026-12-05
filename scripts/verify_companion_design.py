@@ -102,7 +102,6 @@ LOCALIZED_UI_KEYS = (
     "Jogo adicionado à lista de desejos.",
     "Digite o código de autenticação em duas etapas.",
     "Autenticação concluída.",
-    "Conta criada. Confira seu e-mail para concluir a verificação.",
     "Você saiu da conta.",
     "Não foi possível conectar. Confira sua internet e tente novamente.",
     "E-mail ou senha não conferem.",
@@ -154,6 +153,9 @@ RELEASE_CHECKS = [
     ("production direct APK release requires the dedicated keystore and never falls back to the debug key", "-PrequireReleaseSigning=true" in RELEASE_WORKFLOW and "ANDROID_RELEASE_KEYSTORE_BASE64" in RELEASE_WORKFLOW and "signed with the Android development key" not in RELEASE_WORKFLOW),
     ("release update assets are verified against GitHub SHA-256 metadata", "asset.optString(\"digest\")" in read(ROOT / "app/src/main/java/games/deadsmile/mobile/data/GitHubReleaseRepository.kt") and "expectedSha256" in read(ROOT / "app/src/main/java/games/deadsmile/mobile/data/GitHubReleaseRepository.kt") and "isValidSha256Digest" in read(TEST_DIR / "data/GitHubReleaseRepositoryTest.kt")),
     ("session cookies use Android Keystore AES-GCM encryption", "EncryptedSessionStore(appContext)" in API and "AndroidKeyStore" in read(ROOT / "app/src/main/java/games/deadsmile/mobile/data/EncryptedSessionStore.kt") and "AES/GCM/NoPadding" in read(ROOT / "app/src/main/java/games/deadsmile/mobile/data/EncryptedSessionStore.kt")),
+    ("native login matches the API launcher-login route", 'api.post("/auth/launcher-login"' in VM and "mobile-login" not in VM),
+    ("account registration uses website reCAPTCHA and date-of-birth flow", 'https://deadsmilegames.onrender.com/register' in MAIN and "mobile-register" not in VM),
+    ("debug-key direct APKs cannot attempt self-updates", 'buildConfigField("boolean", "HAS_PERSISTENT_RELEASE_KEY", releaseSigningConfigured.toString())' in GRADLE and "!BuildConfig.HAS_PERSISTENT_RELEASE_KEY" in MAIN),
 
 ]
 
