@@ -1,0 +1,59 @@
+DEADSMILE GAMES COMPANION — MIGRATION / CONTINUITY LOG
+Last updated: 2026-12-09
+Repository: DeadsmileGames/mobile-app
+Working branch: fix/native-back-horizontal-transitions
+Base branch: main
+Base commit: bbad2427bdb039d2fc79a03208218731b968176f
+
+PROJECT IDENTITY — DO NOT MIX REPOSITORIES
+- This Kotlin/Jetpack Compose Android app is Deadsmile Games Companion.
+- Android applicationId: com.deadsmilegames.companion
+- Kotlin namespace: games.deadsmile.mobile
+- The separate repository DeadsmileGames/app is an older Expo/React Native app (package com.deadsmile.games). It is not the same application/package. Do not copy code, IDs, releases, or assumptions between the repositories without checking the user's intent.
+- Current Companion main is version 1.1.2, compileSdk 36, Java 17, with direct APK distribution. Main has an open dependency-only PR #30; do not merge it as part of UI work.
+
+USER REQUIREMENTS RECOVERED FROM RECENT CONVERSATION CONTEXT
+- The Kotlin app's screen design should match the previous React app; the request concerns screen appearance, not a wholesale redesign of popup/dialog presentation.
+- The user specifically prefers the previous popup/dialog design. Preserve existing Compose AlertDialog styling and behavior unless the user explicitly asks to change it.
+- Add a horizontal navigation transition when the user navigates back with an Android system back gesture/button or the app's back arrow.
+- Preserve the overall app design and existing working features; validate before calling the task complete.
+- Keep this file updated as implementation and validation work progresses so a future chat can resume without relying on chat history.
+
+2026-12-09 CHANGE — DIRECTIONAL NAVIGATION
+File changed:
+- app/src/main/java/games/deadsmile/mobile/MainActivity.kt
+
+Implemented:
+- Added a remembered navigation direction.
+- Added navigateTo(target, direction) to centralize page changes and direction selection.
+- Added navigateBack() to resolve the previous page and set reverse direction.
+- Android Compose BackHandler and the TopAppBar back arrow now call the same navigateBack() routine.
+- Replaced the primary page AnimatedContent vertical slide with a horizontal directional transition:
+  - Forward navigation: incoming page enters from the right; outgoing page leaves to the left.
+  - Back navigation: incoming page enters from the left; outgoing page leaves to the right.
+- Converted the main screen/dock/detail/settings/search/notification navigation callbacks to use navigateTo().
+- Preserved the existing reduced-motion branch.
+- Did not change screen layouts or either existing AlertDialog in this change.
+
+Implementation commit:
+- bb880977ad5efbd732a6ebe0064e5c9b2c691cc0 — Add directional horizontal back navigation transitions
+- This is a working branch only. Do not merge without the user's review/approval.
+
+VALIDATION STATUS
+- Static transformation check: passed; no direct 'page = Page.*' or 'page = selected' assignments remain in the main navigation flow outside navigateTo().
+- Source-level diff review: pending.
+- Android Gradle unit tests/build: pending CI result.
+- Physical device testing of Android edge-back gesture and hardware/system back: not performed in this chat.
+- UI screenshot/visual regression against the React app: not yet completed.
+- Dialog/popup visual regression: not yet completed; no dialog code was changed in the navigation patch.
+
+NEXT STEPS
+1. Fetch and inspect the exact diff on fix/native-back-horizontal-transitions. Confirm all page transitions use the intended forward/back direction and that the original navigation destinations/returnPage behavior remain intact.
+2. Run the Android test/build workflow for the branch; inspect all relevant checks and logs. Fix failures before considering the change validated.
+3. Compare each Kotlin screen against the matching React screen in DeadsmileGames/app. Treat screen appearance and popup/dialog design as separate requirements. Do not modernize or restyle dialogs merely to match screen layouts.
+4. Validate system back behavior on Android (edge-swipe, hardware/three-button back, and in-app top arrow), including Details, Settings, Wishlist, Updates, Notifications, Search, and Games.
+5. Continue the user's requested full Kotlin migration/QA only from verified repository state. Update this file whenever code or validation status changes.
+6. Keep the branch/PR open for user review; do not merge without explicit approval.
+
+CONTEXT LIMITATION
+- The supplied ChatGPT share URL could not be opened in this session. The entries above are grounded in recent conversation context and the current repositories. Do not claim that the shared transcript itself was reviewed.
