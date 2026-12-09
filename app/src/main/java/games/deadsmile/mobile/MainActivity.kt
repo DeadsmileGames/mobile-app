@@ -22,6 +22,8 @@ import androidx.core.content.FileProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -305,6 +307,23 @@ private fun DeadsmileRoot(
     val state by vm.state.collectAsState()
     var page by rememberSaveable { mutableStateOf(Page.HOME) }
     var returnPage by rememberSaveable { mutableStateOf(Page.HOME) }
+    var navigationDirection by rememberSaveable { mutableIntStateOf(1) }
+
+    fun navigateTo(target: Page, direction: Int = 1) {
+        if (page != target) {
+            navigationDirection = if (direction < 0) -1 else 1
+            page = target
+        }
+    }
+
+    fun navigateBack() {
+        val target = when (page) {
+            Page.SETTINGS, Page.DETAILS, Page.WISHLIST, Page.UPDATES, Page.NOTIFICATIONS, Page.SEARCH ->
+                returnPage.takeIf { it != page } ?: Page.HOME
+            else -> Page.HOME
+        }
+        navigateTo(target, direction = -1)
+    }
     var detailItem by remember { mutableStateOf<FeedItem?>(null) }
     var detailIsGame by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -415,10 +434,7 @@ private fun DeadsmileRoot(
     }
 
     BackHandler(enabled = page != Page.HOME && tourStage < 0) {
-        page = when (page) {
-            Page.SETTINGS, Page.DETAILS, Page.WISHLIST, Page.UPDATES, Page.NOTIFICATIONS, Page.SEARCH -> returnPage.takeIf { it != page } ?: Page.HOME
-            else -> Page.HOME
-        }
+        navigateBack()
     }
 
     if (appLanguage.isBlank()) {
@@ -452,24 +468,24 @@ private fun DeadsmileRoot(
                 },
                 navigationIcon = {
                     if (page == Page.DETAILS || page == Page.SETTINGS || page == Page.WISHLIST || page == Page.GAMES || page == Page.UPDATES || page == Page.NOTIFICATIONS || page == Page.SEARCH) {
-                        IconButton(onClick = { page = when (page) { Page.GAMES -> Page.HOME; else -> returnPage.takeIf { it != page } ?: Page.HOME } }) {
+                        IconButton(onClick = { navigateBack() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = AppI18n.translate(LocalContext.current, "Voltar"))
                         }
                     }
                 },
                 actions = {
                     if (tourStage < 0 && page != Page.SETTINGS && page != Page.SEARCH && page != Page.UPDATES && page != Page.NOTIFICATIONS) {
-                        IconButton(onClick = { returnPage = page; page = Page.SEARCH }) {
+                        IconButton(onClick = { returnPage = page; navigateTo(Page.SEARCH) }) {
                             Icon(Icons.Outlined.Search, contentDescription = AppI18n.translate(LocalContext.current, "Buscar em todo o app"))
                         }
                     }
                     if (tourStage < 0 && page != Page.SETTINGS && page != Page.WISHLIST && page != Page.UPDATES && page != Page.NOTIFICATIONS && page != Page.SEARCH) {
-                        IconButton(onClick = { returnPage = page; page = Page.SETTINGS }) {
+                        IconButton(onClick = { returnPage = page; navigateTo(Page.SETTINGS) }) {
                             Icon(Icons.Outlined.Settings, contentDescription = AppI18n.translate(LocalContext.current, "Configurações"))
                         }
                     }
                     if (tourStage < 0 && page != Page.SETTINGS && page != Page.DETAILS && page != Page.WISHLIST && page != Page.UPDATES && page != Page.NOTIFICATIONS && page != Page.SEARCH) {
-                        IconButton(onClick = { returnPage = page; page = Page.NOTIFICATIONS }) {
+                        IconButton(onClick = { returnPage = page; navigateTo(Page.NOTIFICATIONS) }) {
                             Icon(Icons.Outlined.Notifications, contentDescription = AppI18n.translate(LocalContext.current, "Notificações"))
                         }
                     }
@@ -498,7 +514,7 @@ private fun DeadsmileRoot(
                             tourStage in 1..5 -> {
                                 val expected = tourTargets[tourStage - 1]
                                 if (selected == expected) {
-                                    page = selected
+                                    navigateTo(selected)
                                     tourStage += 1
                                     tourFeedback = when (selected) {
                                         Page.HOME -> "Parabéns! Você conheceu a página inicial."
@@ -512,7 +528,7 @@ private fun DeadsmileRoot(
                                     tourFeedback = "Toque na aba destacada para continuar o tour."
                                 }
                             }
-                            else -> page = selected
+                            else -> navigateTo(selected)
                         }
                     },
                     reduceMotion = reduceMotion
@@ -527,8 +543,9 @@ private fun DeadsmileRoot(
                 if (reduceMotion) {
                     fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                 } else {
-                    (fadeIn(tween(180)) + slideInVertically(tween(220)) { height -> height / 28 }) togetherWith
-                        (fadeOut(tween(140)) + slideOutVertically(tween(160)) { height -> -height / 40 })
+                    val direction = navigationDirection
+                    (fadeIn(tween(160)) + slideInHorizontally(tween(240)) { width -> width * direction }) togetherWith
+                        (fadeOut(tween(130)) + slideOutHorizontally(tween(200)) { width -> -width * direction })
                 }
             },
             label = "deadsmile-page"
@@ -538,31 +555,31 @@ private fun DeadsmileRoot(
                     detailItem = item
                     detailIsGame = isGame
                     returnPage = Page.SEARCH
-                    page = Page.DETAILS
+                    navigateTo(Page.DETAILS)
                 }
                 Page.HOME -> Home(
                     state = state, pad = pad,
-                    news = { page = Page.NEWS }, videos = { page = Page.VIDEOS },
-                    openGame = { item -> detailItem = item; detailIsGame = true; returnPage = page; page = Page.DETAILS },
-                    openStory = { item -> detailItem = item; detailIsGame = false; returnPage = page; page = Page.DETAILS },
-                    openCatalog = { returnPage = Page.HOME; page = Page.GAMES }
+                    news = { navigateTo(Page.NEWS) }, videos = { navigateTo(Page.VIDEOS) },
+                    openGame = { item -> detailItem = item; detailIsGame = true; returnPage = page; navigateTo(Page.DETAILS) },
+                    openStory = { item -> detailItem = item; detailIsGame = false; returnPage = page; navigateTo(Page.DETAILS) },
+                    openCatalog = { returnPage = Page.HOME; navigateTo(Page.GAMES) }
                 )
                 Page.GAMES -> GameCatalogScreen(state.games, state.loading, pad) { item ->
-                    detailItem = item; detailIsGame = true; returnPage = page; page = Page.DETAILS
+                    detailItem = item; detailIsGame = true; returnPage = page; navigateTo(Page.DETAILS)
                 }
                 Page.NEWS -> FeedScreen("Últimas notícias", state.news, state.loading, pad) {
-                    detailItem = it; detailIsGame = false; returnPage = page; page = Page.DETAILS
+                    detailItem = it; detailIsGame = false; returnPage = page; navigateTo(Page.DETAILS)
                 }
                 Page.VIDEOS -> FeedScreen("Vídeos", state.videos, state.loading, pad) { item ->
-                    detailItem = item; detailIsGame = false; returnPage = page; page = Page.DETAILS
+                    detailItem = item; detailIsGame = false; returnPage = page; navigateTo(Page.DETAILS)
                 }
-                Page.LIBRARY -> LibraryScreen(state, pad, goAccount = { page = Page.ACCOUNT }, openGame = { item -> detailItem = item; detailIsGame = true; returnPage = Page.LIBRARY; page = Page.DETAILS })
-                Page.ACCOUNT -> AccountScreen(state, pad, vm) { returnPage = Page.ACCOUNT; page = Page.WISHLIST }
+                Page.LIBRARY -> LibraryScreen(state, pad, goAccount = { navigateTo(Page.ACCOUNT) }, openGame = { item -> detailItem = item; detailIsGame = true; returnPage = Page.LIBRARY; navigateTo(Page.DETAILS) })
+                Page.ACCOUNT -> AccountScreen(state, pad, vm) { returnPage = Page.ACCOUNT; navigateTo(Page.WISHLIST) }
                 Page.WISHLIST -> WishlistScreen(
                     state = state,
                     pad = pad,
-                    openGame = { item -> detailItem = item; detailIsGame = true; returnPage = Page.WISHLIST; page = Page.DETAILS },
-                    signIn = { returnPage = Page.WISHLIST; page = Page.ACCOUNT },
+                    openGame = { item -> detailItem = item; detailIsGame = true; returnPage = Page.WISHLIST; navigateTo(Page.DETAILS) },
+                    signIn = { returnPage = Page.WISHLIST; navigateTo(Page.ACCOUNT) },
                     remove = vm::removeWishlist
                 )
                 Page.SETTINGS -> SettingsScreen(
@@ -571,7 +588,7 @@ private fun DeadsmileRoot(
                     dynamicColors = dynamicColors, onDynamicColors = onDynamicColors,
                     reduceMotion = reduceMotion, onReduceMotion = onReduceMotion,
                     appLanguage = appLanguage, onAppLanguage = onAppLanguage,
-                    onOpenUpdates = { returnPage = Page.SETTINGS; page = Page.UPDATES }
+                    onOpenUpdates = { returnPage = Page.SETTINGS; navigateTo(Page.UPDATES) }
                 )
                 Page.NOTIFICATIONS -> NotificationsScreen(pad)
                 Page.UPDATES -> UpdatesScreen(
@@ -605,14 +622,14 @@ private fun DeadsmileRoot(
                         loading = state.detailLoading,
                         isWishlisted = state.wishlist.any { it.id.equals(displayItem.id, ignoreCase = true) },
                         onToggleWishlist = {
-                            if (state.user == null) { returnPage = Page.DETAILS; page = Page.ACCOUNT }
+                            if (state.user == null) { returnPage = Page.DETAILS; navigateTo(Page.ACCOUNT) }
                             else vm.toggleWishlist(displayItem)
                         },
                         onRelated = { related -> detailItem = related; detailIsGame = true },
                         onOpenSite = { openExternal(context, "https://deadsmilegames.onrender.com") },
                         onOpenExternal = { url -> openExternal(context, url) }
                     )
-                } ?: Home(state, pad, { page = Page.NEWS }, { page = Page.VIDEOS }, {}, {}, { page = Page.GAMES })
+                } ?: Home(state, pad, { navigateTo(Page.NEWS) }, { navigateTo(Page.VIDEOS) }, {}, {}, { navigateTo(Page.GAMES) })
             }
         }
         if (tourStage == 0) {
