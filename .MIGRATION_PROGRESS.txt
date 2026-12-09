@@ -41,14 +41,14 @@ Implementation commit:
 
 VALIDATION STATUS
 - Static transformation check: passed; no direct 'page = Page.*' or 'page = selected' assignments remain in the main navigation flow outside navigateTo().
-- Source-level diff review: pending.
-- Android Gradle unit tests/build: pending CI result.
+- Source-level diff review: passed; reviewed the complete PR diff and confirmed navigation destinations and returnPage assignments were retained.
+- Android Gradle CI: UI/release contract script passed and Gradle project verification passed; unit tests plus direct APK build/signature checks and CodeQL analysis are in progress as of this update.
 - Physical device testing of Android edge-back gesture and hardware/system back: not performed in this chat.
-- UI screenshot/visual regression against the React app: not yet completed.
+- UI screenshot/visual regression against the React app: not yet completed. Initial source audit found a base-style mismatch to investigate: React uses Manrope + Space Grotesk and a #080808/#111111/#FFCF02 palette; Kotlin currently uses TT Firs Neue + Poppins and Material3/system or dynamic color schemes. This is a finding, not yet changed.
 - Dialog/popup visual regression: not yet completed; no dialog code was changed in the navigation patch.
 
 NEXT STEPS
-1. Fetch and inspect the exact diff on fix/native-back-horizontal-transitions. Confirm all page transitions use the intended forward/back direction and that the original navigation destinations/returnPage behavior remain intact.
+1. Recheck the current PR diff and finish Android CI after its workflows complete. The source-level navigation diff was reviewed and destination/returnPage behavior was retained.
 2. Run the Android test/build workflow for the branch; inspect all relevant checks and logs. Fix failures before considering the change validated.
 3. Compare each Kotlin screen against the matching React screen in DeadsmileGames/app. Treat screen appearance and popup/dialog design as separate requirements. Do not modernize or restyle dialogs merely to match screen layouts.
 4. Validate system back behavior on Android (edge-swipe, hardware/three-button back, and in-app top arrow), including Details, Settings, Wishlist, Updates, Notifications, Search, and Games.
