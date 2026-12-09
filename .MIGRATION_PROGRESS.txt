@@ -42,7 +42,9 @@ Implementation commit:
 VALIDATION STATUS
 - Static transformation check: passed; no direct 'page = Page.*' or 'page = selected' assignments remain in the main navigation flow outside navigateTo().
 - Source-level diff review: passed; reviewed the complete PR diff and confirmed navigation destinations and returnPage assignments were retained.
-- Android Gradle CI: UI/release contract script passed and Gradle project verification passed; unit tests plus direct APK build/signature checks and CodeQL analysis are in progress as of this update.
+- CodeQL: PASSED on 2026-12-09; both Direct and Play variants compiled for analysis and CodeQL analysis completed successfully.
+- GitGuardian Security Checks: PASSED on 2026-12-09.
+- Android Gradle CI: PASSED on 2026-12-09. UI/release contract script, Gradle project verification, both Direct and Play debug unit-test tasks, direct release APK build, APK signature/package/version/targetSdk/permission verification, and artifact upload all succeeded.
 - Physical device testing of Android edge-back gesture and hardware/system back: not performed in this chat.
 - UI screenshot/visual regression against the React app: not yet completed. Initial source audit found a base-style mismatch to investigate: React uses Manrope + Space Grotesk and a #080808/#111111/#FFCF02 palette; Kotlin currently uses TT Firs Neue + Poppins and Material3/system or dynamic color schemes. This is a finding, not yet changed.
 - Dialog/popup visual regression: not yet completed; no dialog code was changed in the navigation patch.
